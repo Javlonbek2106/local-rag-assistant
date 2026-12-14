@@ -10,6 +10,7 @@ Operations (each prints its own --help):
     python -m rag restore    restore a backup into an EMPTY, separate environment
     python -m rag db-secrets | db-setup | db-rotate | db-check    hardened PostgreSQL roles (docs/postgres-hardening.md)
     python -m rag connector key-init | key-rotate | rewrap | verify    credential vault (docs/connector.md)
+    python -m rag models check | download    the Hugging Face models in the cache; the download needs RAG_HF_ONLINE=1
 """
 import importlib
 import logging
@@ -30,7 +31,7 @@ OPERATIONS = {"reconcile": ("rag.reconcile", "main"), "backup": ("rag.backup", "
               "restore": ("rag.backup", "restore_main"), "db-secrets": ("rag.dbadmin", "secrets_main"),
               "db-setup": ("rag.dbadmin", "setup_main"), "db-rotate": ("rag.dbadmin", "rotate_main"),
               "db-check": ("rag.dbadmin", "check_main"),
-              "connector": ("rag.connectorcli", "main")}
+              "connector": ("rag.connectorcli", "main"), "models": ("rag.models", "main")}
 
 
 def main(argv):

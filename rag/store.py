@@ -7,10 +7,10 @@ works per document keeps working. Searches always filter on the active version i
 import functools
 import logging
 
-from qdrant_client import QdrantClient, models
+from qdrant_client import models
 from qdrant_client.http.exceptions import UnexpectedResponse
 
-from rag import config
+from rag import config, qdrant_endpoint
 
 log = logging.getLogger(__name__)
 INDEXED_FIELDS = ("source", "file_hash", "file_name", "document_id", "version_id")
@@ -18,7 +18,8 @@ INDEXED_FIELDS = ("source", "file_hash", "file_name", "document_id", "version_id
 
 @functools.lru_cache(maxsize=1)
 def get_client():
-    return QdrantClient(url=config.QDRANT_URL)
+    """The application's client: every request goes through the endpoint policy (rag/qdrant_endpoint.py)."""
+    return qdrant_endpoint.client(config.QDRANT_URL)
 
 
 def ensure_collection(client, vector_size):

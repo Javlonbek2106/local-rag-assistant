@@ -8,7 +8,7 @@ import pytest
 
 from rag import config
 from rag.auth import secretfiles
-from rag.auth.events import EVENTS, FILE_NAME, SecurityLog
+from rag.auth.events import EVENTS, FILE_NAME, LOCK_NAME, SecurityLog
 
 SENTINELS = ("hunter2-password", "123456789", "Bearer abc", "SELECT secret FROM t", "Traceback")
 OWNER = "6f9619ff-8b86-d011-b42d-00c04fc964ff"
@@ -75,9 +75,9 @@ def test_the_log_rotates_by_size_and_keeps_a_fixed_number_of_old_files(log, monk
     monkeypatch.setattr(config, "SECURITY_LOG_BACKUPS", 2)
     for _ in range(40):
         assert log.emit("session_created", "ok", principal_id=OWNER)
-    names = sorted(p.name for p in log.directory.iterdir())
-    assert names == [FILE_NAME, f"{FILE_NAME}.1", f"{FILE_NAME}.2"]
-    assert all(p.stat().st_size <= 400 for p in log.directory.iterdir())
+    files = [p for p in log.directory.iterdir() if p.name != LOCK_NAME]  # (the lock the writers share is no log)
+    assert sorted(p.name for p in files) == [FILE_NAME, f"{FILE_NAME}.1", f"{FILE_NAME}.2"]
+    assert all(p.stat().st_size <= 400 for p in files)
     for p in log.directory.iterdir():
         secretfiles.verify_private(p)
 

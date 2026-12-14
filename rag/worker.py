@@ -18,7 +18,7 @@ import threading
 import time
 import uuid
 
-from rag import config, db, ingest, llm, storage, store, versioning
+from rag import config, db, ingest, llm, models, storage, store, versioning
 
 log = logging.getLogger(__name__)
 EXIT_RESTART = 75
@@ -170,6 +170,8 @@ class Worker:
         self._last_reap = 0.0
 
     def setup(self):
+        llm.require_allowed()  # before anything else: the text of a document goes only where the policy allows
+        models.report_setting()
         self.repo.migrate()
         self.client = store.get_client()
         store.ensure_collection(self.client, lambda: len(llm.embed(["probe"])[0]))

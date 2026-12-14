@@ -28,6 +28,13 @@ foreach ($l in 'eng','osd','rus','uzb','uzb_cyrl') {
   Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tessdata/main/$l.traineddata" -OutFile "tessdata\$l.traineddata"
 }
 Copy-Item "C:\Program Files\Tesseract-OCR\tessdata\configs" tessdata\configs -Recurse
+
+# Hugging Face modellari (Docling va tokenizator): ilova ishlaganda internetga chiqmaydi, shuning uchun
+# ularni bir marta, shu buyruq uchun ruxsat berib, oldindan yuklang (docs/local-ai-runtime.md)
+$env:RAG_HF_ONLINE = "1"
+.\.venv\Scripts\python.exe -m rag models download
+Remove-Item Env:RAG_HF_ONLINE
+.\.venv\Scripts\python.exe -m rag models check      # tarmoqsiz: kesh yetarlimi
 ```
 
 ## Ishga tushirish
@@ -85,6 +92,24 @@ Hammasi [rag/config.py](rag/config.py) da, `RAG_*` muhit o'zgaruvchilari bilan a
 `RAG_JOB_MAX_ATTEMPTS`. Ollama: `OLLAMA_HOST`, `RAG_LLM_NUM_PREDICT`, `RAG_OLLAMA_KEEP_ALIVE`, `RAG_WARMUP`,
 `RAG_LLM_FIRST_TOKEN_TIMEOUT_S`, `RAG_LLM_IDLE_TIMEOUT_S`, `RAG_LLM_TOTAL_TIMEOUT_S`, `RAG_EMBED_TIMEOUT_S`,
 `RAG_OLLAMA_UNRESPONSIVE_S`, `RAG_OLLAMA_PROBE_INTERVAL_S`, `RAG_OLLAMA_CONNECT_TIMEOUT_S`.
+
+**AI yordamchi (M4.5, standart holda o'chiq).** `RAG_ASSISTANT_ENABLED=1` (ulagich ham yoqilgan bo'lishi shart) bilan
+`/api/v1/assistant` ochiladi: xabar → mahalliy model rejasi → server tekshiradigan bitta tool → manbali javob. SQL faqat
+foydalanuvchi tasdig'i bilan bajariladi. Batafsil: [docs/ai-orchestrator.md](docs/ai-orchestrator.md). Yordamchi yoqilgan
+ilovada modellar ish paytida yuklab olinmaydi, ularni oldindan yuklang.
+
+**Ollama (hamma rejimda, yordamchi yoqilgan yoki o'chiq).** Ollama'ga ketadigan hamma narsa (worker'ning hujjat
+embeddingi, `/api/ask`, `/readyz`, modellarni isitish, yordamchi) **faqat mahalliy model serveri** bilan ishlaydi: shu
+kompyuterdagi Ollama (standart `127.0.0.1:11434`) yoki tashkilotning ro'yxatga olingan LAN serveri, faqat HTTPS va token
+bilan; boshqa manzil, host nomi, redirect, proksi va bulut modeli bilan ishga tushmaydi
+([docs/local-ai-runtime.md](docs/local-ai-runtime.md), sozlamalar namunasi: [.env.example](.env.example)).
+**Buzuvchi o'zgarish (M4.5.1.5):** oldin yordamchi o'chiq bo'lsa `OLLAMA_HOST` istalgan manzil bo'lishi mumkin edi; endi
+boshqa kompyuterdagi Ollama uchun HTTPS, token va `RAG_OLLAMA_TRUSTED_ENDPOINTS` kerak
+([migratsiya](docs/local-ai-runtime.md#global-siyosat-yordamchi-holatidan-mustaqil-m4515)).
+
+**Qdrant (hamma rejimda).** Hujjat matni Qdrant'ga ketadi, shuning uchun ilova faqat shu kompyuterdagi Qdrant'ga
+(standart `127.0.0.1:6333`) yoki ro'yxatga olingan LAN serveriga (faqat HTTPS va API key bilan) ulanadi; boshqa
+manzil bilan ishga tushmaydi ([docs/local-ai-runtime.md](docs/local-ai-runtime.md#qdrant-siyosati-m4512)).
 
 ## Tuzilma
 

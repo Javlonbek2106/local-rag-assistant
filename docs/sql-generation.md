@@ -144,18 +144,18 @@ Xatolar `{"error": {"code": …, "reason": …}}`; modelning o'z matni, prompt q
 ## Cheklovlar
 
 - **Tekshirilmaydi:** model mavjud bo'lmagan jadval/ustun, DML, bir nechta ifoda yoki sintaksis xatosi yozishi mumkin va u shunday qaytariladi; bu xatti-harakat testlar bilan qayd etilgan (M4.3 chegarasi). Foydalanuvchi uni ishlatishdan oldin o'zi tekshirishi kerak.
-- Sifat modelga bog'liq (standart `qwen2.5:7b`); aniqlik o'lchovi (baholash to'plami) M4.6 da.
+- Sifat modelga bog'liq (standart `qwen2.5:7b`); to'liq aniqlik o'lchovi (baholash to'plami) keyinroq: quvur va baholash bosqichida.
 - Katta sxemada faqat byudjetga sig'gan obyektlar modelga ko'rinadi (bog'lanishi ko'p obyektlar oldin); `complete: false` shuni ko'rsatadi.
 - Nisbiy sanalar uchun UTC sanasi beriladi; ma'lumotlar bazasining vaqt mintaqasi bilinmaydi.
 - Sxema ulanishning joriy `provider` va `database_name` iga mos bo'lishi shart (`target_changed` → `context_stale`); lekin faqat `host`/`port` o'zgarsa (baza nomi va dvigatel bir xil) bu aniqlanmaydi: maqsadni o'zgartirgach sxemani qayta aniqlang.
 - Sxema qismidan byudjetga sig'magan obyektlarning **nomlari** modelga berilmaydi (faqat soni, `omitted`), model ularni ishlatmasligi kerak.
-- Natijalar saqlanmaydi (tarix, kesh, tuzatish yo'q); so'rov auditi M4.5.
+- Natijalar saqlanmaydi (tarix, kesh, tuzatish yo'q); so'rov auditi (keyinroq: so'rov auditi).
 - Bir savolga bitta urinish: avtomatik qayta yozish yoki xatoni tuzatish yo'q.
 - Ikkala dialekt uchun faqat prompt eslatmalari bor; dialektga xos funksiyalar to'g'riligi tekshirilmaydi.
 
 ## M4.4 da qilingan va keyingisiga qoldirilgan
 
-SQL tahlili (AST), tekshirish, **bajarish**, natijani ko'rsatish — **M4.4 da qilindi** ([sql-validation.md](sql-validation.md)). M4.3 da ular yo'q edi; hozir ham ular generatsiyaga kirmaydi. Hanuz yo'q: so'rov keshi, so'rovlar tarixi va to'liq audit (M4.5), xatoni avtomatik tuzatish, gibrid RAG.
+SQL tahlili (AST), tekshirish, **bajarish**, natijani ko'rsatish — **M4.4 da qilindi** ([sql-validation.md](sql-validation.md)). M4.3 da ular yo'q edi; hozir ham ular generatsiyaga kirmaydi. Hanuz yo'q: so'rov keshi, so'rovlar tarixi va to'liq audit (keyinroq: so'rov auditi), xatoni avtomatik tuzatish, gibrid RAG.
 
 ## Testlar
 

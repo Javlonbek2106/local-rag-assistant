@@ -32,13 +32,13 @@ class Events:
     def __init__(self):
         self.items, self.lost, self.healthy = [], False, True
 
-    def emit(self, event, reason, principal_id=None, event_ref=None, failed=()):
+    def emit(self, event, reason, principal_id=None, event_ref=None, failed=(), **more):
         if self.lost:
             self.healthy = False
             return False
         self.healthy = True
         self.items.append({"event": event, "reason": reason, "principal_id": principal_id, "event_ref": event_ref,
-                           "failed": list(failed)})
+                           "failed": list(failed), **{key: value for key, value in more.items() if value is not None}})
         return True
 
     def check(self):

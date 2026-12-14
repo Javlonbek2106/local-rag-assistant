@@ -13,7 +13,7 @@ import uuid
 from io import BytesIO
 from pathlib import Path
 
-from rag import config, db, llm, storage, store
+from rag import config, db, llm, models, storage, store
 
 log = logging.getLogger(__name__)
 CHUNK_REPORT_EVERY = 25  # how often cutting reports the number of chunks so far (each report is one database write)
@@ -53,10 +53,9 @@ def build_chunker(max_tokens=None, tables=None):
     from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
     from transformers import AutoTokenizer
 
-    tokenizer = HuggingFaceTokenizer(
-        tokenizer=AutoTokenizer.from_pretrained(config.TOKENIZER),
-        max_tokens=max_tokens or config.MAX_CHUNK_TOKENS,
-    )
+    with models.explaining(config.TOKENIZER):  # offline: a tokenizer that is not in the cache is said, not fetched
+        loaded = AutoTokenizer.from_pretrained(config.TOKENIZER)
+    tokenizer = HuggingFaceTokenizer(tokenizer=loaded, max_tokens=max_tokens or config.MAX_CHUNK_TOKENS)
     if (tables or config.TABLE_FORMAT) == "markdown":
         return HybridChunker(tokenizer=tokenizer, serializer_provider=_markdown_tables_provider())
     return HybridChunker(tokenizer=tokenizer)
@@ -90,12 +89,13 @@ def _docling_progress(report):
 def convert(converter, path, progress=None):
     """Parse a file into a Docling document. `progress(unit, done, total)` hears about each finished page."""
     options = {} if progress is None else {"progress_callback": _docling_progress(progress)}
-    if path.suffix.lower() == ".txt":  # Docling has no plain-text input; Markdown parses it fine
-        from docling.datamodel.base_models import DocumentStream
+    with models.explaining():  # offline: a layout or table model that is not in the cache is said, not fetched
+        if path.suffix.lower() == ".txt":  # Docling has no plain-text input; Markdown parses it fine
+            from docling.datamodel.base_models import DocumentStream
 
-        stream = DocumentStream(name=f"{path.stem}.md", stream=BytesIO(path.read_bytes()))
-        return converter.convert(stream, **options).document
-    return converter.convert(path, **options).document
+            stream = DocumentStream(name=f"{path.stem}.md", stream=BytesIO(path.read_bytes()))
+            return converter.convert(stream, **options).document
+        return converter.convert(path, **options).document
 
 
 def _require_text(items):
@@ -185,8 +185,10 @@ def _upload(client, points, report):
     """Write the points in batches, with the position reported after each."""
     report("chunks", 0, len(points))
     for start in range(0, len(points), UPLOAD_BATCH):
+        # max_retries=0: the uploader would send the passages again at once, also to a server that refused the key. A
+        # failed job is tried again by the queue.
         client.upload_points(config.COLLECTION, points=points[start : start + UPLOAD_BATCH], batch_size=UPLOAD_BATCH,
-                             wait=True)
+                             wait=True, max_retries=0)
         report("chunks", min(start + UPLOAD_BATCH, len(points)), len(points))
 
 
@@ -225,7 +227,7 @@ def index_file(client, converter, chunker, path, source=None):
     points = _make_points(extract_items(converter, chunker, path), source, path.name, file_hash)
     # Old chunks go only after the new ones are embedded, so a parse or embed failure keeps them.
     store.delete_source(client, source)
-    client.upload_points(config.COLLECTION, points=points, batch_size=64, wait=True)
+    client.upload_points(config.COLLECTION, points=points, batch_size=64, wait=True, max_retries=0)
     return len(points)
 
 

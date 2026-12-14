@@ -11,10 +11,8 @@
 Everything returned is a status word or a number. Exceptions are logged, never sent: no connection string, password,
 path of the server or stack trace can leave through these endpoints, and stored error texts are redacted first.
 """
-import json
 import logging
 import re
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
@@ -49,14 +47,11 @@ def check_qdrant():
         return "unreachable"
 
 
-ollama_base = llm.ollama_base  # one place that reads OLLAMA_HOST (rag/llm.py talks to the same server)
-
 
 def check_ollama():
     """Ollama answers and has both configured models (embedding and answer)."""
     try:
-        with urllib.request.urlopen(f"{ollama_base()}/api/tags", timeout=CHECK_TIMEOUT_S) as response:
-            installed = {model["name"] for model in json.load(response).get("models", [])}
+        installed = set(llm.installed_models(CHECK_TIMEOUT_S))  # the judged address of every other request, no proxy
     except Exception:  # noqa: BLE001
         log.warning("readiness: Ollama check failed", exc_info=True)
         return "unreachable"
@@ -65,12 +60,35 @@ def check_ollama():
     return "ok" if not missing else "models_missing"
 
 
+def check_assistant():
+    """Each of the assistant's two models is installed, apart from the other and from `check_ollama` (only asked when
+    the assistant is enabled): one that is missing is not mistaken for another, and says nothing about /api/ask."""
+    names = {"assistant_planner": config.ASSISTANT_PLANNER_MODEL,
+             "assistant_synthesis": config.ASSISTANT_SYNTHESIS_MODEL}
+    try:
+        installed = set(llm.installed_models(CHECK_TIMEOUT_S))
+    except Exception:  # noqa: BLE001
+        log.warning("readiness: Ollama check for the assistant failed", exc_info=True)
+        return {key: "unreachable" for key in names}
+    return {key: "ok" if model in installed or f"{model}:latest" in installed else "model_missing"
+            for key, model in names.items()}
+
+
 def dependencies(repo):
-    """The three checks, run side by side so a slow one does not add to the others."""
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    """The checks, run side by side so a slow one does not add to the others. The assistant's is there only when the
+    assistant is enabled."""
+    with ThreadPoolExecutor(max_workers=4) as pool:
         postgres, qdrant, ollama = (pool.submit(check_postgres, repo), pool.submit(check_qdrant),
                                     pool.submit(check_ollama))
-        return {"postgres": postgres.result(), "qdrant": qdrant.result(), "ollama": ollama.result()}
+        assistant = pool.submit(check_assistant) if config.ASSISTANT_ENABLED else None
+        checks = {"postgres": postgres.result(), "qdrant": qdrant.result(), "ollama": ollama.result()}
+        if assistant:
+            checks.update(assistant.result())
+        return checks
+
+
+def _assistant_ok(checks):
+    return all(value == "ok" for key, value in checks.items() if key.startswith("assistant_"))
 
 
 def readiness(repo, connector=None):
@@ -81,7 +99,7 @@ def readiness(repo, connector=None):
         checks["connector"] = connector()
     if checks["postgres"] != "ok" or checks["qdrant"] != "ok" or checks.get("connector", "ok") != "ok":
         status = "not_ready"
-    elif checks["ollama"] != "ok":
+    elif checks["ollama"] != "ok" or not _assistant_ok(checks):
         status = "degraded"
     else:
         status = "ready"
@@ -118,7 +136,8 @@ def status_report(repo, connector=None):
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "ready": "not_ready" if checks["postgres"] != "ok" or checks["qdrant"] != "ok"
-        or checks.get("connector", "ok") != "ok" else ("ready" if checks["ollama"] == "ok" else "degraded"),
+        or checks.get("connector", "ok") != "ok" else (
+            "ready" if checks["ollama"] == "ok" and _assistant_ok(checks) else "degraded"),
         "dependencies": checks,
         "documents": None, "versions": None, "queue": None, "last_errors": None,
         "reconcile": reconcile.load_last(),

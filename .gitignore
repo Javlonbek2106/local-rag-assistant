@@ -20,5 +20,6 @@ reports/
 # secrets never live in the project (the connector keeps them in the user's profile); these only catch an accident
 .env
 .env.*
+!.env.example
 *.secret
 secrets/
