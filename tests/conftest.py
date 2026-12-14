@@ -1,4 +1,5 @@
 import os
+import tempfile
 import uuid
 from types import SimpleNamespace
 
@@ -7,7 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 from qdrant_client import models
 
-from rag import config, db, storage, store
+# The security log of a test run is never the real one of this computer: the Qdrant policy writes its refusals in every
+# process, also in the ones a test starts (they inherit this). Set before rag.config is imported.
+os.environ.setdefault("RAG_SECURITY_LOG_DIR", tempfile.mkdtemp(prefix="rag-test-security-log-"))
+
+from rag import config, db, llm, qdrant_endpoint, storage, store  # noqa: E402
 from rag.api import create_app
 
 
@@ -218,7 +223,7 @@ class FakeQdrant:
         self.points = {}
         self.queries = []
 
-    def upload_points(self, collection, points, batch_size=64, wait=True):
+    def upload_points(self, collection, points, batch_size=64, wait=True, max_retries=3):
         for point in points:
             self.points[point.id] = (point.vector, dict(point.payload))
 
@@ -318,3 +323,10 @@ def database():
     with psycopg.connect(url, autocommit=True) as conn:
         conn.execute(f"DROP SCHEMA {schema} CASCADE")
     mp.undo()
+
+
+@pytest.fixture(autouse=True)
+def fresh_qdrant_audit():
+    """Each test starts with this process's own audit of the Qdrant policy and nothing recorded yet."""
+    qdrant_endpoint.audit_to(None)
+    llm.report_refusals(None)

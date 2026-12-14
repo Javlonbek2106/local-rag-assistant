@@ -1,10 +1,9 @@
 """/healthz, /readyz and /api/status: liveness is not readiness, nothing secret leaves, the status stays small."""
 import json
-import urllib.error
 
 import pytest
 
-from rag import config, health, reconcile, store
+from rag import config, health, llm, reconcile, store
 
 SECRET = "hunter2-very-secret"
 
@@ -78,20 +77,6 @@ def test_liveness_and_readiness_differ_when_a_dependency_fails(client, repo):
 
 # ---------- the Ollama check itself ----------
 
-class FakeResponse:
-    def __init__(self, models):
-        self.body = json.dumps({"models": [{"name": m} for m in models]}).encode()
-
-    def read(self, *args):
-        return self.body
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
-
 @pytest.fixture
 def real_check(monkeypatch):
     monkeypatch.undo()  # drop the autouse fake; this test needs the real function
@@ -100,20 +85,20 @@ def real_check(monkeypatch):
 
 def test_ollama_is_ok_with_both_models_installed(real_check, monkeypatch):
     names = [f"{config.EMBED_MODEL}:latest", config.LLM_MODEL]
-    monkeypatch.setattr(health.urllib.request, "urlopen", lambda url, timeout: FakeResponse(names))
+    monkeypatch.setattr(llm, "installed_models", lambda timeout: names)
     assert health.check_ollama() == "ok"
 
 
 def test_ollama_with_a_model_missing_is_reported(real_check, monkeypatch):
-    monkeypatch.setattr(health.urllib.request, "urlopen", lambda url, timeout: FakeResponse([config.LLM_MODEL]))
+    monkeypatch.setattr(llm, "installed_models", lambda timeout: [config.LLM_MODEL])
     assert health.check_ollama() == "models_missing"
 
 
 def test_ollama_that_does_not_answer_is_unreachable(real_check, monkeypatch):
-    def refuse(url, timeout):
-        raise urllib.error.URLError("connection refused")
+    def refuse(timeout):
+        raise llm.LLMUnavailable("connection refused")
 
-    monkeypatch.setattr(health.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(llm, "installed_models", refuse)
     assert health.check_ollama() == "unreachable"
 
 
@@ -123,7 +108,7 @@ def test_the_ollama_address_follows_ollama_host(monkeypatch, host, expected):
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     if host:
         monkeypatch.setenv("OLLAMA_HOST", host)
-    assert health.ollama_base() == expected
+    assert llm.ollama_base() == expected
 
 
 # ---------- status ----------

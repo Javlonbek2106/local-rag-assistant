@@ -201,7 +201,7 @@ Qoidalar: (1) tashqi baza hech qachon ichki ilovaning saqlash vazifasini bajarma
 - Ma'lumot qatorlari nusxalanmaydi.
 
 **Biznes kontekst (FR-3)**
-- Jadval, ustun, bog'lanish tavsifi; biznes atamalari (lug'at); muhim filtrlar va biznes qoidalar (masalan, "faol mijoz = `status='A'`"); ixtiyoriy namunaviy savol→SQL juftliklari (M4.6 da baholab qo'shiladi).
+- Jadval, ustun, bog'lanish tavsifi; biznes atamalari (lug'at); muhim filtrlar va biznes qoidalar (masalan, "faol mijoz = `status='A'`"); ixtiyoriy namunaviy savol→SQL juftliklari (keyinroq: quvur va baholash bosqichida baholab qo'shiladi).
 - Ichki bazada saqlanadi; model uchun prompt ga **ma'lumot** sifatida kiradi, ko'rsatma sifatida emas (SR-8).
 
 **Tabiiy tildan SQL ga (FR-4)**
@@ -229,7 +229,7 @@ Qoidalar: (1) tashqi baza hech qachon ichki ilovaning saqlash vazifasini bajarma
 - **SR-14. Audit maxfiyligi** (P16.7): metama'lumot doim, matnli maydonlar rejim bilan (`minimal`/`redacted`/`full`; `redacted` da literallar parser bilan almashtiriladi, tahlil muvaffaqiyatsiz bo'lsa xom SQL saqlanmaydi); saqlash muddati va tozalash tasdiq bilan; faqat egasi o'qiydi; o'chirish "qabr toshi"; jurnal faqat ruxsat etilgan maydonlar, tashqi drayver istisnolari kodga aylantiriladi.
 - **SR-15. Pairing code ni yetkazish va ko'rsatish** (P16.4 band 2; D-3): kod faqat ilova jarayonining o'z konsoliga chiqadi; URL, buyruq satri argumenti, fayl, xabarnoma, clipboard va brauzer tarixi orqali yetkazilmaydi; konsol chiqishi jurnalga yoki faylga yo'naltirilmaydi; yaratish va so'rov tezligi hamda faol kodlar soni cheklangan; kiritish maydoni faqat ulagich bo'limida, `autocomplete="off"`, kiritilgach tozalanadi. Qoldiq xavf: konsolni ko'ra oladigan shaxs yoki jarayon.
 - **SR-16. Sir fayllari joyi** (P16.4 band 6; D-5): repozitoriydan tashqarida; Windows da `%LOCALAPPDATA%` ostidagi ilovaga xos katalog; fayl va katalog ACL bilan faqat tegishli OS-foydalanuvchiga; sirlar repoda, jurnalda, Docker image da va oddiy konfiguratsiya fayllarida yo'q; WSL2 yoki boshqa runtime da haqiqiy ruxsat/ACL xatti-harakati alohida tekshiriladi; kafolatlab bo'lmasa fail-closed.
-- **SR-17. Xavfsizlik hodisalari jurnali (M4.1a)** (P16.7; D-14): alohida himoyalangan log fayli, repozitoriydan tashqarida, yozish huquqi cheklangan; sir, parol, token, pairing code, shifrlash kaliti, SQL literal, xom so'rov va foydalanuvchi maxfiy ma'lumoti **yozilmaydi**; xom istisno/stack trace ichidagi sezgir ma'lumot chiqmaydi (kodga aylantiriladi); rotation va retention siyosati hujjatlashtiriladi; yozish xatosi security-critical hodisalarni jim yo'qotmaydi; keyin saqlashni PostgreSQL yoki boshqasiga ko'chirish alohida qaror. So'rov auditi (M4.5) saqlash joyi bunga kirmaydi (ADR-P14, D-10).
+- **SR-17. Xavfsizlik hodisalari jurnali (M4.1a)** (P16.7; D-14): alohida himoyalangan log fayli, repozitoriydan tashqarida, yozish huquqi cheklangan; sir, parol, token, pairing code, shifrlash kaliti, SQL literal, xom so'rov va foydalanuvchi maxfiy ma'lumoti **yozilmaydi**; xom istisno/stack trace ichidagi sezgir ma'lumot chiqmaydi (kodga aylantiriladi); rotation va retention siyosati hujjatlashtiriladi; yozish xatosi security-critical hodisalarni jim yo'qotmaydi; keyin saqlashni PostgreSQL yoki boshqasiga ko'chirish alohida qaror. So'rov auditi (keyinroq: so'rov auditi) saqlash joyi bunga kirmaydi (ADR-P14, D-10).
 
 ### 6a.7 Modul chegaralari
 
@@ -309,11 +309,18 @@ MVP da ulanishni foydalanuvchi tanlaydi (avtomatik yo'naltirish keyin, 6a.12). S
 | M4.1a | **S1 chegarasi va ichki DB qattiqlashtirish** (D-2: hisob ma'lumoti saqlanishidan **oldin**; aniq chegara: 6a.10a) | principal modeli (`rag/auth/`, `principals`, `local-owner`), S1 autentifikatsiya (pairing code bilan bir martalik bootstrap, xotira sessiyalari 12/2/10 daqiqa, rotation va revocation), ulagich endpointlari uchun authentication va `authorize`, non-superuser ilova roli va default/zaif parolni rad etish (faqat ulagich yoqilganda), sirlar va kalit joyi loyihadan tashqarida (D-5, D-8), `RAG_CONNECTOR_ENABLED` fail-closed va uzluksiz tayyorlik tekshiruvi, da'vo uchun sxema shartlari, xavfsizlik hodisalari himoyalangan log faylida (D-14). **Hisob ma'lumoti saqlash/shifrlash, tashqi ulanish va SQL yo'q** | M |
 | M4.1b | Ulanishlar (M4.1a ga tayanadi) | `connector` skeleti, ulagich jadvallari (`owner_principal_id`), `vault` (AAD = `connection_id + key_id`, kalit tashqarida), ulanishlar CRUD + sinov + holat (step-up bilan), `connector verify` (shifrmatnni ochish tekshiruvi), PostgreSQL adapteri; UI | L. **Holat (2026-11-19): amalga oshirildi** ([connector.md](connector.md)); shu bosqichga PostgreSQL **va SQL Server** adapterlari, sxema aniqlash va tavsiflar ham kirdi |
 | M4.2 | Sxema aniqlash | PG va SQL Server adapteri, snapshot, yangilash, ochiq ob'ektlarni tanlash | M. **Holat (2026-11-19): amalga oshirildi** ([connector.md](connector.md)): adapterlar va sxema aniqlash (M4.1b), snapshot va barmoq izi, o'zgarishni aniqlash (qo'shilgan/olib tashlangan/o'zgargan), yangilik holati (`current`/`stale`/`failed`/…), ochiq obyektlarni tanlash (sxema/jadval/ustun, meros va rad etilgan kombinatsiyalar), tavsiflar (yetim), deterministik sxema konteksti (o'lcham chegarasi bilan), API va UI. Modelga hech narsa yuborilmaydi (M4.3 va keyin) |
-| M4.3 | Biznes kontekst | kontekst CRUD, prompt yig'ish token byudjetida | M. **Holat (2026-11-20): amalga oshirildi, faqat generatsiya** ([sql-generation.md](sql-generation.md)): savoldan SQL **taklifi** (PostgreSQL va SQL Server), prompt o'lcham byudjetida, tanlangan va joriy sxema kontekstidan; API va sahifa. Biznes kontekst sifatida mavjud tavsiflar (M4.1b/M4.2) ishlatiladi, alohida CRUD qo'shilmadi. Taklif **tekshirilmaydi va bajarilmaydi**: tekshirish M4.4, bajarish M4.5 |
-| M4.4 | **SQL tekshiruvi (bajaruvchidan oldin)** | `sqlcheck` + dushmanona to'plam; bu bosqich tugamaguncha hech qanday tashqi SQL bajarilmaydi | M. **Holat (2026-11-20): amalga oshirildi, tekshiruv va faqat o'qish bajarish birga** ([sql-validation.md](sql-validation.md)): SQLGlot AST ruxsat ro'yxati (PostgreSQL va T-SQL), sxemaga mos tekshiruv (tanlangan obyekt va ustunlar), kanonik matn, har safar qayta tekshirish, faqat o'qish hisobi talabi (yozadigan hisob rad etiladi), faqat o'qish tranzaksiyasi, vaqt/qator/hajm chegaralari, bekor qilish, bajarishdan oldin xavfsizlik hodisasi; API va sahifa. M4.5 dagi bajaruvchi va chegaralar shu yerda qurildi; M4.5 da qolgan: so'rovlar tarixi va audit saqlash, kesh |
-| M4.5 | Faqat o'qish bajaruvchi | chegaralar, bekor qilish, pul, audit | L |
-| M4.6 | Quvur va baholash | NL→SQL oxirigacha, UI, baholash to'plami (T1.8 manifesti), xavfsizlik va yuk testlari | L |
-| M4.7 | (Kelajak) Gibrid RAG | 6a.12 | L |
+| M4.3 | Biznes kontekst | kontekst CRUD, prompt yig'ish token byudjetida | M. **Holat (2026-11-20): amalga oshirildi, faqat generatsiya** ([sql-generation.md](sql-generation.md)): savoldan SQL **taklifi** (PostgreSQL va SQL Server), prompt o'lcham byudjetida, tanlangan va joriy sxema kontekstidan; API va sahifa. Biznes kontekst sifatida mavjud tavsiflar (M4.1b/M4.2) ishlatiladi, alohida CRUD qo'shilmadi. Taklif **tekshirilmaydi va bajarilmaydi**: tekshirish va bajarish keyin M4.4 da qilindi |
+| M4.4 | **SQL tekshiruvi (bajaruvchidan oldin)** | `sqlcheck` + dushmanona to'plam; bu bosqich tugamaguncha hech qanday tashqi SQL bajarilmaydi | M. **Holat (2026-11-20): amalga oshirildi, tekshiruv va faqat o'qish bajarish birga** ([sql-validation.md](sql-validation.md)): SQLGlot AST ruxsat ro'yxati (PostgreSQL va T-SQL), sxemaga mos tekshiruv (tanlangan obyekt va ustunlar), kanonik matn, har safar qayta tekshirish, faqat o'qish hisobi talabi (yozadigan hisob rad etiladi), faqat o'qish tranzaksiyasi, vaqt/qator/hajm chegaralari, bekor qilish, bajarishdan oldin xavfsizlik hodisasi; API va sahifa. Bajaruvchi va chegaralar shu yerda qurildi; qolgan so'rovlar tarixi, audit saqlash va kesh **keyinroqqa** ko'chirildi (pastdagi qator) |
+| M4.5 | **AI Orchestrator va Tool Registry** (2026-11-27 dagi yangi spetsifikatsiya; avvalgi "faqat o'qish bajaruvchi" M4.4 da qurildi) | tool shartnomasi va reyestri, server tomonidagi policy, tasdiq, chegaralangan ijro, rejalashtirish, hujjat va baza adapterlari, API, audit | L. **Holat: amalga oshirildi** ([ai-orchestrator.md](ai-orchestrator.md), ADR-P17); M4.5.1 bilan model serveriga ulanish qattiqlashtirildi: LAN faqat HTTPS + token ([local-ai-runtime.md](local-ai-runtime.md), ADR-P18); M4.5.1.2 bilan Qdrant endpoint siyosati qo'shildi (ADR-P19); M4.5.1.3 bilan credential redaction va Qdrant auditi; M4.5.1.5 bilan Ollama siyosati yordamchi holatidan mustaqil bo'ldi (ADR-P20). M4.5.1.7 bilan Hugging Face har doim oflayn (ADR-P21). Ko'p loyiha izolyatsiyasi **yo'q** |
+| M4.6 | **Project Registration & Isolation** (keyingi bosqich) | loyiha reyestri va egaligi, server tomonida yechiladigan `ProjectScope`, hujjat/ulanish va keyingi manbalarni loyihaga bog'lash, loyihalararo izolyatsiya testlari ([ai-orchestrator.md](ai-orchestrator.md) "M4.6 talablari") | L. **Holat: boshlanmagan** |
+| M4.12 | JavaScript SDK va widget | mavjud web ilovalarga ulanadigan SDK | M. Boshlanmagan |
+| keyinroq (raqamsiz): quvur va baholash | avvalgi **M4.6** | NL→SQL oxirigacha, UI, baholash to'plami (T1.8 manifesti), xavfsizlik va yuk testlari | L |
+| keyinroq (raqamsiz): gibrid RAG | avvalgi **M4.7** | 6a.12 | L |
+| keyinroq (raqamsiz): so'rov auditi | avvalgi **M4.5** ning qolgan ishlari | so'rovlar tarixi, so'rov auditini saqlash, kesh; D-10 va D-11 qarorlaridan keyin | M |
+
+**Raqamlash (2026-11-27 da tasdiqlangan).** Eski raqam → yangi nom: eski M4.5 "faqat o'qish bajaruvchi" → bajaruvchi M4.4 da qurilgan, qolgani "so'rov auditi"; eski M4.6 → "quvur va baholash"; eski M4.7 → "gibrid RAG". M4.7–M4.11 raqamlari **hali hech narsaga berilmagan**. Sanasi bor jurnal yozuvlari yozilgan paytdagi raqamlashni saqlaydi.
+
+**M4.5 va M4.6 chegarasi.** M4.5: tool reyestri, policy, tasdiq, chegaralangan ijro, rejalashtirish, hujjat va baza adapterlari, API, audit, local-only rejim; bitta `local` loyiha. M4.5 da **yo'q**: loyiha ro'yxatga olish, a'zolik, resurslarni loyihaga bo'lish, loyihalararo izolyatsiya; bularning hammasi M4.6.
 
 M4.1a tugamaguncha **hech qanday tashqi hisob ma'lumoti saqlanmaydi**. M4.0 va M4.4 (`sqlcheck`, hisob ma'lumotisiz sof funksiya) M4.1a ga bog'liq emas.
 
@@ -334,7 +341,7 @@ M4.1a tugamaguncha **hech qanday tashqi hisob ma'lumoti saqlanmaydi**. M4.0 va M
 | D-14 xavfsizlik hodisalari joyi | qabul qilindi: himoyalangan log fayli |
 | ADR-P16 ning M4.1a uchun zarur bandlari | qabul qilindi **faqat M4.1a scope'i**: P16.1; P16.2 (S0, S1); P16.3 (principal, `authorize`, claim-not-remap tamoyili); P16.4 (4-bandning hisob ma'lumotiga qo'llanishi va 7-banddan tashqari); P16.5 (R5 va ta'minot buyrug'idan tashqari); P16.6 (faqat sxema shartlari va compare-and-set sinovi); P16.7 (faqat xavfsizlik hodisalari). ADR-P16 umumiy holati **Taklif** |
 
-**Bu implementatsiyani boshlash uchun avtomatik ruxsat emas:** kod yozish alohida tasdiq talab qiladi. Gate faqat M4.1a ga tegishli; M4.1b, M4.5 va Faza 3 talablari **Taklif** bo'lib qoladi. M4.1a loyihalashida (qabul qilingan cheklovlar doirasida) belgilanadigan parametrlar: pairing code uzunligi/alfaviti/muddati/urinishlar chegarasi, xavfsizlik jurnali rotation va retention qiymatlari, migratsiya rolini ajratish-ajratmaslik, ta'minot buyrug'i shakli.
+**Bu implementatsiyani boshlash uchun avtomatik ruxsat emas:** kod yozish alohida tasdiq talab qiladi. Gate faqat M4.1a ga tegishli; M4.1b, so'rov auditi (keyinroq: so'rov auditi) va Faza 3 talablari **Taklif** bo'lib qoladi. M4.1a loyihalashida (qabul qilingan cheklovlar doirasida) belgilanadigan parametrlar: pairing code uzunligi/alfaviti/muddati/urinishlar chegarasi, xavfsizlik jurnali rotation va retention qiymatlari, migratsiya rolini ajratish-ajratmaslik, ta'minot buyrug'i shakli.
 
 **Gate ni bloklamaydigan, lekin keyingi bosqichlarga ta'sir qiladigan ochiq qarorlar** (D-6, D-9…D-13, D-16 M4.1a boshlanishini bloklamaydi):
 
@@ -342,8 +349,8 @@ M4.1a tugamaguncha **hech qanday tashqi hisob ma'lumoti saqlanmaydi**. M4.0 va M
 |---|---|---|
 | D-6 S1 qamrovi | yo'q (D-1 bilan M4.1a faqat ulagich yuzasini qamraydi) | butun APIga kengaytirish kelajakdagi alohida qaror (S2/Faza 3) |
 | D-9 da'vodan keyingi kirish | yo'q | Faza 3 (da'vo oqimi); M4.1b ga ta'siri yo'q |
-| D-10 audit rejimi va muddatlar | yo'q (xavfsizlik hodisalari D-14 bilan) | **M4.5** (so'rov auditi); M4.1b ga ta'siri yo'q |
-| D-11 o'chirishda audit siyosati | yo'q | **M4.1b** ulanishni o'chirish semantikasiga (keyingi jadvallarga bog'lanish) ta'sir qilishi mumkin; M4.3/M4.5 |
+| D-10 audit rejimi va muddatlar | yo'q (xavfsizlik hodisalari D-14 bilan) | **keyinroq: so'rov auditi**; M4.1b ga ta'siri yo'q |
+| D-11 o'chirishda audit siyosati | yo'q | **M4.1b** ulanishni o'chirish semantikasiga (keyingi jadvallarga bog'lanish) ta'sir qilishi mumkin; M4.3 va keyinroq: so'rov auditi |
 | D-12 hujjat egaligi | yo'q | Faza 3 (T3.2); Faza 4 ga ta'siri yo'q |
 | D-13 Qdrant API kaliti | yo'q | faqat hosila sxema embeddingi yoziladigan bo'lsa (M4.2/M4.3 dan keyin) |
 | D-16 brauzersiz mijozlar uchun kirish | yo'q (pairing code ikkala turga ham ishlaydi) | .NET/skript mijozlari uchun alohida qaror |
@@ -365,7 +372,7 @@ M4.1a tugamaguncha **hech qanday tashqi hisob ma'lumoti saqlanmaydi**. M4.0 va M
 - Mavjud barcha API endpointlarini autentifikatsiyaga o'tkazish (D-1: ular ADR-007 doirasida va o'zgarmaydi).
 - Hujjat egaligi va izolyatsiyasi (`documents.owner_id`, D-12, T3.2).
 - Uzoq muddatli mahalliy sir fayli (D-16, ochiq).
-- Ulagichning SQL yaratish va bajarish funksionalligi (M4.4–M4.6), tashqi bazaga ulanish kodi (`drivers`).
+- Ulagichning SQL yaratish va bajarish funksionalligi (M4.3, M4.4 va keyinroq: quvur va baholash), tashqi bazaga ulanish kodi (`drivers`).
 - Hisob ma'lumotini shifrlash va saqlash: `vault`, AAD = `connection_id` + `key_id`, kalit recovery vositalari va aylantirish, ulagich jadvallari, ulanishlar CRUD, `connector verify` shifrmatn tekshiruvi, ulagich jadvallaridagi `owner_principal_id` va `repository` egasi filtri, step-up ni hisob ma'lumotini yaratish/o'zgartirishga qo'llash: **M4.1b**.
 - Faza 3 ning qolgan vazifalari (kvota, tezlik cheklovi, hujjat auditi, Docker qattiqlashtirishning qolgani, Qdrant API kaliti D-13, yuk testlari).
 
@@ -414,14 +421,14 @@ M4.1a faqat quyidagilarning **hammasi** o'tgandan keyin tugagan hisoblanadi (yuq
 
 ### 6a.12 Kelajak: Gibrid RAG (hozir amalga oshirilmaydi)
 
-**Hujjat RAG + Baza RAG:** yordamchi yuklangan hujjatlar, tashqi loyiha bazalari yoki ikkalasidan birga javob beradi; javobda qaysi manba nimani qo'llab-quvvatlagani ko'rsatiladi, **hujjatdan olingan fakt** va **bazadan olingan fakt** aniq ajratiladi (belgi va manba: hujjat nomi/sahifa yoki ulanish/SQL). Yo'naltirish (savol qaysi manbaga) va natijalarni birlashtirish M4.6 dan keyin, baholash bilan hal qilinadi (ADR-P15, OQ-11). Bu bosqichda ikki yo'l alohida qoladi va faqat `api`/javob qatlamida birlashadi (6a.7 qoida 1 saqlanadi).
+**Hujjat RAG + Baza RAG:** yordamchi yuklangan hujjatlar, tashqi loyiha bazalari yoki ikkalasidan birga javob beradi; javobda qaysi manba nimani qo'llab-quvvatlagani ko'rsatiladi, **hujjatdan olingan fakt** va **bazadan olingan fakt** aniq ajratiladi (belgi va manba: hujjat nomi/sahifa yoki ulanish/SQL). Yo'naltirish (savol qaysi manbaga) va natijalarni birlashtirish quvur va baholash bosqichidan keyin (keyinroq: quvur va baholash) hal qilinadi (ADR-P15, OQ-11). Bu bosqichda ikki yo'l alohida qoladi va faqat `api`/javob qatlamida birlashadi (6a.7 qoida 1 saqlanadi).
 
 ### 6a.13 Xavflar
 
 | ID | Xavf | Yumshatish |
 |---|---|---|
 | R-1 | 7B model SQL (ayniqsa T-SQL) da aniqligi past bo'lishi mumkin [X] | M4.0 boshlang'ich o'lchov; past bo'lsa qamrov kichraytiriladi yoki model qayta ko'riladi |
-| R-2 | Ikki ketma-ket LLM chaqiruvi CPU da sekin [X] | T0.4 chegaralari; T2.3 token byudjeti; o'lchov M4.6 |
+| R-2 | Ikki ketma-ket LLM chaqiruvi CPU da sekin [X] | T0.4 chegaralari; T2.3 token byudjeti; o'lchov: keyinroq: quvur va baholash |
 | R-3 | Parser va DB dvigateli SQL ni **turlicha** o'qishi (tekshiruvdan o'tib bajarilishi) | tuzilma+ruxsat ro'yxati, fail-closed, faqat o'qish hisobi va PG da read-only tranzaksiya, dushmanona to'plam |
 | R-4 | Hisob ma'lumoti autentifikatsiyasiz ilovada (ADR-007): shu mashinadagi har qanday jarayon ulanishdan foydalana oladi | ADR-P16 (Taklif): ulagich yuzasiga S1 chegarasi (SR-11); qaror D-1, D-2 |
 | R-5 | Prompt-injection sxema/kontekst/natija orqali | SR-8, T1.9 |

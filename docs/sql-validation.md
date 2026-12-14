@@ -125,7 +125,7 @@ Hisob ma'lumoti, ulanish satri, stek yo'li va bazaning xato matni javobga hech q
 
 Xavfsizlik hodisalari (qat'iy so'zlar, `principal_id` va `connection_id` bilan, **SQL matni, qiymat, parol yo'q**): `sql_validated` (`ok`/`rejected`, jurnalga yozilmasa ham tekshiruv ishlaydi; **rad etilgan bajarish urinishi** ham `rejected` bo'lib yoziladi; tekshiruvgacha to'xtagan so'rov — eskirgan sxema, o'chirilgan ulanish — hodisa yozmaydi), `sql_execution_started` (**bajarishdan oldin**; yozilmasa bajarilmaydi), `sql_executed` (`ok`, `truncated`, `timeout`, `cancelled`, `account_can_write`, `permission_denied`, `query_error`, `failed`). Oddiy jurnalga: `request_id`, `connection_id`, qatorlar soni, kesilganmi, davomiylik va **SQL ning qisqa SHA-256 izi** (matni emas). Qaytarilgan ma'lumot va sxema jurnalga yozilmaydi.
 
-**So'rovlar tarixi saqlanmaydi** (migratsiya yo'q): saqlash natija ma'lumotlarini ichki bazaga ko'chirish va ularning egaligi/saqlash muddati masalasini ochadi; bu M4.5 (so'rov auditi) qaroriga qoldirilgan. Hodisa "kim, qaysi ulanishda, qachon, qanday natija bilan" savoliga javob beradi, lekin qaysi SQL ekanini saqlamaydi.
+**So'rovlar tarixi saqlanmaydi** (migratsiya yo'q): saqlash natija ma'lumotlarini ichki bazaga ko'chirish va ularning egaligi/saqlash muddati masalasini ochadi; bu so'rov auditi (keyinroq: so'rov auditi) qaroriga qoldirilgan. Hodisa "kim, qaysi ulanishda, qachon, qanday natija bilan" savoliga javob beradi, lekin qaysi SQL ekanini saqlamaydi.
 
 ## Sahifa
 

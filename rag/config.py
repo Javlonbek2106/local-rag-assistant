@@ -10,7 +10,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # Vector store. "documents_v2": chunks are keyed by document id (v1 used file paths and is no longer read).
+# Which Qdrant may be used is decided by rag/qdrant_endpoint.py, always (docs/local-ai-runtime.md): this computer, or an
+# exact private "address:port" listed here (the organisation's server), which is used only over https with a verified
+# certificate and only with an API key.
 QDRANT_URL = os.getenv("RAG_QDRANT_URL", "http://127.0.0.1:6333")
+QDRANT_TRUSTED_ENDPOINTS = tuple(
+    e.strip() for e in os.getenv("RAG_QDRANT_TRUSTED_ENDPOINTS", "").split(",") if e.strip()
+)
+# The credential: the value itself, or a file only this user can read. Never both; sent over https only.
+QDRANT_API_KEY = os.getenv("RAG_QDRANT_API_KEY", "").strip()
+QDRANT_API_KEY_FILE = os.getenv("RAG_QDRANT_API_KEY_FILE", "").strip()
+# The organisation's own certificate authority (a PEM file); when set, only it is trusted for Qdrant.
+QDRANT_CA_FILE = os.getenv("RAG_QDRANT_CA_FILE", "").strip()
 COLLECTION = os.getenv("RAG_COLLECTION", "documents_v2")
 
 # PostgreSQL: the durable record of documents and the indexing queue
@@ -182,3 +193,50 @@ SQL_EXEC_MAX_ROWS_HARD = int(os.getenv("RAG_SQL_EXEC_MAX_ROWS_HARD", "10000"))  
 SQL_EXEC_MAX_BYTES = int(os.getenv("RAG_SQL_EXEC_MAX_BYTES", "1048576"))  # size of the returned values (JSON text)
 SQL_EXEC_MAX_CELL_CHARS = int(os.getenv("RAG_SQL_EXEC_MAX_CELL_CHARS", "2000"))  # a longer value is cut
 SQL_EXEC_MAX_CONCURRENT = int(os.getenv("RAG_SQL_EXEC_MAX_CONCURRENT", "2"))  # executions at once (429 busy beyond it)
+
+# AI orchestrator and tool registry (roadmap M4.5, docs/ai-orchestrator.md). Off unless asked for, and it needs the
+# connector (its authentication). Every value is checked at the start against fixed bounds (rag/assistant_wiring.py).
+ASSISTANT_ENABLED = os.getenv("RAG_ASSISTANT_ENABLED", "0").strip().lower() in ("1", "true")
+# Hugging Face (rag/models.py, docs/local-ai-runtime.md): the application never goes to huggingface.co while it runs,
+# the assistant enabled or not: models are downloaded once, by `python -m rag models download`, which needs
+# RAG_HF_ONLINE=1.
+# Only "1" allows that; "0" and nothing say no; anything else says no as well (and is reported where it matters).
+_hf_online = os.getenv("RAG_HF_ONLINE", "0").strip()
+HF_ONLINE = _hf_online == "1"
+HF_ONLINE_INVALID = _hf_online if _hf_online not in ("", "0", "1") else ""
+# Set here, before any model library is imported (they read these once), and over whatever the environment said. Even
+# the process that downloads starts like this and lifts it itself, for itself (rag/models.py).
+os.environ["HF_HUB_OFFLINE"] = os.environ["TRANSFORMERS_OFFLINE"] = os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+# The model server policy (rag/ollama_endpoint.py, docs/local-ai-runtime.md) is always in force, the assistant enabled
+# or not: the model server must be this computer, or an exact private "address:port" listed here (an organisation's own
+# server), which is used only over https with a verified certificate and only with a bearer token.
+OLLAMA_TRUSTED_ENDPOINTS = tuple(
+    e.strip() for e in os.getenv("RAG_OLLAMA_TRUSTED_ENDPOINTS", "").split(",") if e.strip()
+)
+# Where the CLIENT connects. Empty: OLLAMA_HOST, where a "listen everywhere" value (the SERVER's setting) means this
+# computer.
+OLLAMA_URL = os.getenv("RAG_OLLAMA_URL", "").strip()
+# The credential: the value itself, or a file only this user can read. Never both; never written anywhere.
+OLLAMA_TOKEN = os.getenv("RAG_OLLAMA_TOKEN", "").strip()
+OLLAMA_TOKEN_FILE = os.getenv("RAG_OLLAMA_TOKEN_FILE", "").strip()
+# The organisation's own certificate authority (a PEM file); when set, only it is trusted for the model server.
+OLLAMA_CA_FILE = os.getenv("RAG_OLLAMA_CA_FILE", "").strip()
+# The assistant's two models, each a local Ollama model (never a cloud one): the one that plans (one JSON decision per
+# message) and the one that words the answer (a conversation reply, or a tool's result put into words). Each is its own
+# setting, else the old single RAG_ASSISTANT_MODEL (which meant both), else RAG_LLM. /api/ask keeps RAG_LLM only.
+ASSISTANT_MODEL_LEGACY = os.getenv("RAG_ASSISTANT_MODEL", "").strip()
+ASSISTANT_PLANNER_MODEL = os.getenv("RAG_ASSISTANT_PLANNER_MODEL", "").strip() or ASSISTANT_MODEL_LEGACY or LLM_MODEL
+ASSISTANT_SYNTHESIS_MODEL = (
+    os.getenv("RAG_ASSISTANT_SYNTHESIS_MODEL", "").strip() or ASSISTANT_MODEL_LEGACY or LLM_MODEL
+)
+ASSISTANT_NUM_PREDICT = int(os.getenv("RAG_ASSISTANT_NUM_PREDICT", "768"))  # the most tokens of one plan or answer
+ASSISTANT_MESSAGE_MAX_CHARS = int(os.getenv("RAG_ASSISTANT_MESSAGE_MAX_CHARS", "2000"))
+ASSISTANT_PLANNER_TIMEOUT_S = float(os.getenv("RAG_ASSISTANT_PLANNER_TIMEOUT_S", "120"))
+ASSISTANT_SYNTHESIS_TIMEOUT_S = float(os.getenv("RAG_ASSISTANT_SYNTHESIS_TIMEOUT_S", "180"))
+ASSISTANT_TOOL_TIMEOUT_S = float(os.getenv("RAG_ASSISTANT_TOOL_TIMEOUT_S", "150"))  # one tool run (one per message)
+ASSISTANT_REQUEST_TIMEOUT_S = float(os.getenv("RAG_ASSISTANT_REQUEST_TIMEOUT_S", "300"))  # the whole request
+ASSISTANT_MAX_CONCURRENT = int(os.getenv("RAG_ASSISTANT_MAX_CONCURRENT", "2"))  # requests (and tool runs) at once
+ASSISTANT_APPROVAL_TTL_S = int(os.getenv("RAG_ASSISTANT_APPROVAL_TTL_S", "300"))  # how long a "yes" can be given
+ASSISTANT_DISABLED_TOOLS = tuple(
+    t.strip() for t in os.getenv("RAG_ASSISTANT_DISABLED_TOOLS", "").split(",") if t.strip()
+)

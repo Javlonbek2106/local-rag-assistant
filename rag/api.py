@@ -12,7 +12,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from rag import answer, config, db, health, ingest, llm, storage, store, versioning
+from rag import answer, config, db, health, ingest, llm, models, qdrant_endpoint, storage, store, versioning
+from rag.assistant_wiring import install as install_assistant
 from rag.auth.deps import build_context as build_security
 from rag.auth.routes import install as install_auth
 from rag.auth.routes import install_discovery
@@ -91,12 +92,24 @@ def stale(version):
     return unfinished and version["uploaded_generation"] < version["activation_generation"]
 
 
+def warm_models(app):
+    """The start's warm-up, in the background: the models, then (the assistant enabled) the planner's own prompt."""
+    llm.warm_up()
+    assistant = getattr(app.state, "assistant_warm_up", None)
+    if assistant:
+        assistant()  # logs what fails and raises nothing
+
+
 def create_app(repo=db, security=None):
     """`repo` is the document/queue repository (rag.db); tests pass an in-memory fake. `security` is the authentication
     layer of the connector (rag.auth): built here from the settings when the connector is enabled, passed in by tests;
     without it the application is exactly as it was before the connector (ADR-007, decisions D-1 and D-15)."""
     if security is None and config.CONNECTOR_ENABLED:
         security = build_security()
+    qdrant_endpoint.audit_to(security.events if security else None)  # the connector's log, when there is one
+    qdrant_endpoint.require_allowed()  # no start with a Qdrant that may not be used (docs/local-ai-runtime.md)
+    llm.require_allowed()  # nor with an Ollama that may not be used, the assistant enabled or not
+    models.report_setting()
     allowed_hosts = {f"127.0.0.1:{config.PORT}", f"localhost:{config.PORT}"}
     allowed_origins = {f"http://{h}" for h in allowed_hosts}
 
@@ -114,14 +127,18 @@ def create_app(repo=db, security=None):
         except Exception:  # noqa: BLE001 - Qdrant/Ollama may start later; asking will then report it clearly
             log.exception("could not prepare the index at startup")
         if config.WARMUP:  # load the models in the background: the first question should not wait for it
-            threading.Thread(target=llm.warm_up, daemon=True, name="warm-up").start()
+            threading.Thread(target=warm_models, args=(app,), daemon=True, name="warm-up").start()
         yield
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     if security:
         install_auth(app, security)  # the connector's own routes, under /api/v1; no existing route is touched
-        install_connector(app, security)  # connections, schema discovery and descriptions (M4.1b)
+        connections = install_connector(app, security)  # connections, schema discovery and descriptions (M4.1b)
+        if config.ASSISTANT_ENABLED:
+            install_assistant(app, security, connections, repo)  # the orchestrator (M4.5), under /api/v1/assistant
     else:
+        if config.ASSISTANT_ENABLED:
+            raise ValueError("RAG_ASSISTANT_ENABLED needs RAG_CONNECTOR_ENABLED: the assistant has no other sign-in")
         install_discovery(app)  # the one route that says the connector is off
     # Added before `guard`, so it sits inside it: the Host/Origin checks answer first, then the body is limited.
     app.add_middleware(UploadBodyLimit)

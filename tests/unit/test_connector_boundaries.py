@@ -62,6 +62,7 @@ def test_only_the_repository_modules_touch_the_internal_database_and_the_drivers
 
 def test_the_document_side_does_not_import_the_connector():
     allowed = {"api.py", "connector_wiring.py", "connectorcli.py", "dbroles.py", "dbadmin.py", "sqlmodel.py"}
+    allowed |= {"assistant_tools.py", "assistant_wiring.py"}  # M4.5: the adapters over the connector's service
     for path in RAG.glob("*.py"):
         if path.name in allowed:
             continue

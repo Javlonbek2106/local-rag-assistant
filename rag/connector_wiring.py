@@ -53,7 +53,7 @@ async def run_cancellable(request, work, cancel=None):
                     relay.cancel()
                     if cancel:
                         cancel.cancel()
-                    log.info("sql generation: the client went away; stopped")
+                    log.info("the client went away; the work was stopped")
                     return None
                 continue
             kind, value = event
@@ -74,11 +74,14 @@ async def run_cancellable(request, work, cancel=None):
 
 
 def install(app, security):
-    """Add /api/v1/connections to `app`; `security` is the AuthContext (rag.auth.deps) of the connector."""
+    """Add /api/v1/connections to `app`; `security` is the AuthContext (rag.auth.deps) of the connector. Returns
+    the service, for what else in the application uses the connections (the assistant, M4.5)."""
+    service = build_service(security.events)
     connector_api.install(
         app,
-        build_service(security.events),
+        service,
         principal=security.current_principal,
         step_up=security.require_step_up,
         runner=run_cancellable,
     )
+    return service

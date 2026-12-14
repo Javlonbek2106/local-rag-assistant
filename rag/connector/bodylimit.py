@@ -31,7 +31,9 @@ from rag.bodylimit import BadContentLength, declared_length
 
 PREFIX = "/api/v1/connections"
 SESSION_PREFIX = "/api/v1/session"  # the pairing code and the step-up code: a few dozen bytes of JSON
+ASSISTANT_PREFIX = "/api/v1/assistant"  # a message or a decision (M4.5)
 MAX_BODY_BYTES = 256 * 1024
+MAX_ASSISTANT_BODY_BYTES = 64 * 1024
 MAX_SESSION_BODY_BYTES = 16 * 1024
 MAX_SELECTION_BODY_BYTES = 8 * 1024 * 1024
 BODYLESS = ("GET", "HEAD", "OPTIONS")
@@ -54,6 +56,8 @@ def limit_for(scope):
     path = scope["path"]
     if covered(path, SESSION_PREFIX):
         return MAX_SESSION_BODY_BYTES
+    if covered(path, ASSISTANT_PREFIX):
+        return MAX_ASSISTANT_BODY_BYTES
     bearer = any(
         name == b"authorization" and value[:7].lower() == b"bearer " and len(value) > 7
         for name, value in scope["headers"]
@@ -79,7 +83,7 @@ class ConnectorBodyLimit:
         if (
             scope["type"] != "http"
             or scope["method"] in BODYLESS
-            or not (covered(path, PREFIX) or covered(path, SESSION_PREFIX))
+            or not (covered(path, PREFIX) or covered(path, SESSION_PREFIX) or covered(path, ASSISTANT_PREFIX))
         ):
             await self.app(scope, receive, send)
             return

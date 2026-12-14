@@ -97,8 +97,8 @@ def test_embeddings_are_requested_in_batches_and_keep_the_model_loaded(ollama, m
 def test_warm_up_loads_both_models_and_never_raises(ollama, monkeypatch):
     llm.warm_up()
     paths = [path for path, _ in ollama.requests]
-    assert paths == ["/api/embed", "/api/generate"]
-    assert ollama.requests[1][1] == {"model": config.LLM_MODEL, "keep_alive": config.OLLAMA_KEEP_ALIVE, "stream": False}
+    assert paths == ["/api/show", "/api/embed", "/api/show", "/api/generate"]  # (each model is asked about first)
+    assert ollama.requests[3][1] == {"model": config.LLM_MODEL, "keep_alive": config.OLLAMA_KEEP_ALIVE, "stream": False}
     monkeypatch.setenv("OLLAMA_HOST", f"http://127.0.0.1:{free_port()}")
     llm.warm_up()  # Ollama is not running: only a log line
 

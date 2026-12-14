@@ -31,7 +31,6 @@ and no .env file.
 """
 import argparse
 import hashlib
-import http.client
 import json
 import logging
 import os
@@ -39,13 +38,11 @@ import shutil
 import subprocess
 import sys
 import time
-import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, urlsplit
-from urllib.request import urlopen
 
-from rag import config, reconcile
+from rag import config, qdrant_endpoint, reconcile
 from rag.health import redact
 from rag.target import Target
 
@@ -184,46 +181,39 @@ def idle(target):
 
 def _qdrant_version(url):
     try:
-        with urlopen(url.rstrip("/") + "/", timeout=10) as response:
-            return json.load(response).get("version")
+        with qdrant_endpoint.http_client(url, timeout=10) as client:
+            response = client.get(qdrant_endpoint.base_url(url) + "/")
+            response.raise_for_status()
+            return response.json().get("version")
     except Exception:  # noqa: BLE001 - only informational
         return None
 
 
 def _download_snapshot(url, collection, name, destination):
-    address = f"{url.rstrip('/')}/collections/{quote(collection)}/snapshots/{quote(name)}"
+    address = f"{qdrant_endpoint.base_url(url)}/collections/{quote(collection)}/snapshots/{quote(name)}"
     digest, size = hashlib.sha256(), 0
-    with urlopen(address, timeout=3600) as response, open(destination, "wb") as out:
-        while chunk := response.read(CHUNK):
-            digest.update(chunk)
-            out.write(chunk)
-            size += len(chunk)
+    with qdrant_endpoint.http_client(url, timeout=3600) as client:
+        with client.stream("GET", address, headers={"Accept-Encoding": "identity"}) as response:
+            response.raise_for_status()
+            with open(destination, "wb") as out:
+                for chunk in response.iter_bytes(CHUNK):
+                    digest.update(chunk)
+                    out.write(chunk)
+                    size += len(chunk)
     return size, digest.hexdigest()
 
 
 def _upload_snapshot(url, collection, path):
     """POST the snapshot file to /collections/<name>/snapshots/upload (streamed multipart; waits until loaded)."""
-    parts = urlsplit(url)
-    connection = (http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection)(
-        parts.hostname, parts.port or (443 if parts.scheme == "https" else 6333), timeout=3600)
-    boundary = uuid.uuid4().hex
-    head = (f'--{boundary}\r\nContent-Disposition: form-data; name="snapshot"; filename="{path.name}"\r\n'
-            f"Content-Type: application/octet-stream\r\n\r\n").encode()
-    tail = f"\r\n--{boundary}--\r\n".encode()
-    connection.putrequest("POST", f"/collections/{quote(collection)}/snapshots/upload?priority=snapshot&wait=true")
-    connection.putheader("Content-Type", f"multipart/form-data; boundary={boundary}")
-    connection.putheader("Content-Length", str(len(head) + path.stat().st_size + len(tail)))
-    connection.endheaders()
-    connection.send(head)
-    with open(path, "rb") as handle:
-        while chunk := handle.read(CHUNK):
-            connection.send(chunk)
-    connection.send(tail)
-    response = connection.getresponse()
-    body = response.read().decode("utf-8", "replace")
-    connection.close()
-    if response.status >= 300:
-        raise BackupError(f"Qdrant refused the snapshot (HTTP {response.status}): {redact(body)}")
+    address = f"{qdrant_endpoint.base_url(url)}/collections/{quote(collection)}/snapshots/upload"
+    with qdrant_endpoint.http_client(url, timeout=3600) as client, open(path, "rb") as handle:
+        response = client.post(
+            address,
+            params={"priority": "snapshot", "wait": "true"},
+            files={"snapshot": (path.name, handle, "application/octet-stream")},
+        )
+    if response.status_code >= 300:
+        raise BackupError(f"Qdrant refused the snapshot (HTTP {response.status_code}): {redact(response.text)}")
 
 
 def _collection_facts(client, collection):

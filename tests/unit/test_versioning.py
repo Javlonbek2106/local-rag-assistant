@@ -209,8 +209,11 @@ def test_the_evaluation_path_is_unchanged_and_writes_unversioned_chunks(monkeypa
     path = tmp_path / "a.txt"
     path.write_text("matn", encoding="utf-8")
     qdrant = SimpleNamespace(uploaded=[])
-    qdrant.upload_points = lambda collection, points, batch_size, wait: qdrant.uploaded.extend(points)
+    retries = []
+    qdrant.upload_points = lambda collection, points, batch_size, wait, max_retries: (
+        retries.append(max_retries), qdrant.uploaded.extend(points))
     qdrant.delete = lambda *args, **kwargs: None
     monkeypatch.setattr(store, "is_indexed", lambda client, source, file_hash: False)
     assert ingest.index_file(qdrant, None, None, path) == 1
     assert "version_id" not in qdrant.uploaded[0].payload and qdrant.uploaded[0].payload["source"] == str(path)
+    assert retries == [0]  # a server that refused the key is not sent the passages again at once

@@ -54,10 +54,14 @@ class _Handler(BaseHTTPRequestHandler):
     # -- routes --
     def do_GET(self):
         fake = self.server.fake
+        fake.authorization.append(self.headers.get("Authorization"))
         if self.path == "/api/version" and not fake.hang_everything:
             self.reply(200, {"version": "fake"})
         elif self.path == "/api/version":
             self.pause(60)
+        elif self.path == "/api/tags":
+            fake.requests.append((self.path, {}))
+            self.reply(200, {"models": [{"name": name} for name in fake.installed]})
         else:
             self.reply(404, {"error": "not found"})
 
@@ -65,8 +69,18 @@ class _Handler(BaseHTTPRequestHandler):
         fake = self.server.fake
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         fake.requests.append((self.path, body))
+        fake.authorization.append(self.headers.get("Authorization"))
         if fake.hang_everything:
             self.pause(60)
+        elif body.get("model") in fake.missing:  # a model this server does not have
+            self.reply(404, {"error": f"model '{body['model']}' not found"})
+        elif fake.redirect_to:  # (a server that answers "ask over there")
+            self.send_response(307)
+            self.send_header("Location", fake.redirect_to + self.path)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif self.path == "/api/show":
+            self.reply(fake.show_status, fake.show)
         elif self.path == "/api/embed":
             self.embed(body)
         elif self.path == "/api/chat":
@@ -155,6 +169,11 @@ class FakeOllama:
         self.embed_status = 200
         self.embed_delay = 0.0
         self.hang_everything = False
+        self.show, self.show_status = {"details": {}}, 200  # what /api/show says about any model
+        self.installed = ["fake-model"]
+        self.missing = set()  # model names that every request about answers with 404
+        self.redirect_to = None
+        self.authorization = []  # the Authorization header of every request (None when there is none)
         self.serial = True
         self.serial_lock = threading.Lock()
         self.no_lock = _NoLock()

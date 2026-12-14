@@ -10,9 +10,8 @@ from urllib.parse import urlsplit
 
 import psycopg
 from psycopg.rows import dict_row
-from qdrant_client import QdrantClient
 
-from rag import config, db
+from rag import config, db, qdrant_endpoint
 
 
 @dataclass(frozen=True)
@@ -33,7 +32,7 @@ class Target:
         return psycopg.connect(self.database_url, row_factory=dict_row, **options, **kwargs)
 
     def qdrant(self, timeout=60):
-        return QdrantClient(url=self.qdrant_url, timeout=timeout)
+        return qdrant_endpoint.client(self.qdrant_url, timeout=timeout)
 
     def database_parts(self):
         """User, host, port and database name taken from the URL; never the password."""

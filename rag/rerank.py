@@ -5,7 +5,7 @@ The model is loaded on first use (a few seconds) and kept for the life of the pr
 """
 import threading
 
-from rag import config
+from rag import config, models
 
 _lock = threading.Lock()
 _loaded = None
@@ -18,9 +18,15 @@ def _model():
         if _loaded is None:
             from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-            _loaded = (AutoTokenizer.from_pretrained(config.RERANK_MODEL),
-                       AutoModelForSequenceClassification.from_pretrained(config.RERANK_MODEL).eval())
+            with models.explaining(config.RERANK_MODEL):  # offline: a model that is not cached is said, not fetched
+                _loaded = (AutoTokenizer.from_pretrained(config.RERANK_MODEL),
+                           AutoModelForSequenceClassification.from_pretrained(config.RERANK_MODEL).eval())
         return _loaded
+
+
+def load():
+    """Load the model now (from the cache; ModelNotAvailable when it is not there)."""
+    return _model()
 
 
 def scores(question, texts):
